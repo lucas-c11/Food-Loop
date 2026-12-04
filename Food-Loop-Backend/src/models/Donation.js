@@ -38,7 +38,7 @@ const donationSchema = new mongoose.Schema(
 
         status: {
             type: String,
-            enum: ["available", "claimed", "done"],
+            enum: ["available", "claimed", "complete"],
             default: "available"
         }
     },

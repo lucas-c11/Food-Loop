@@ -1,48 +1,7 @@
 const mongoose = require("mongoose");
 
-const contactSchema = new mongoose.Schema(
-    {
-        name: {
-            type: String,
-            required: true
-        },
-        phone: {
-            type: String,
-            required: true
-        },
-        email: {
-            type: String,
-            required: true
-        }
-    },
-    { _id: false }
-)
-
-const addressSchema = new mongoose.Schema(
-    {
-        line1: {
-            type: String,
-            required: true
-        },
-
-        line2: String,
-        line3: String,
-
-        city: {
-            type: String,
-            required: true
-        },
-        state: {
-            type: String,
-            required: true
-        },
-        postalCode: {
-            type: String,
-            required: true
-        }
-    },
-    { _id: false }
-)
+const contactSchema = require("./Contact")
+const addressSchema = require("./Address")
 
 const restaurantSchema = new mongoose.Schema(
     {

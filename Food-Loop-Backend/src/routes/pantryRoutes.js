@@ -1,5 +1,7 @@
 const express = require("express");
 const Pantry = require("../models/Pantry");
+const validateObjectId = require("../middleware/validateObjectId");
+
 
 const router = express.Router();
 
@@ -31,7 +33,7 @@ router.post("/", async (req, res) => {
 });
 
 // get one pantry
-router.get("/:id", async (req, res) => {
+router.get("/:id", validateObjectId("id"), async (req, res) => {
     try {
         const pantry = await Pantry.findById(req.params.id);
 
@@ -53,7 +55,7 @@ router.get("/:id", async (req, res) => {
 
 
 // update one pantry data
-router.patch("/:id", async (req, res) => {
+router.patch("/:id", validateObjectId("id"), async (req, res) => {
     try {
         const pantry = await Pantry.findByIdAndUpdate(
             req.params.id,
@@ -80,7 +82,7 @@ router.patch("/:id", async (req, res) => {
 });
 
 // delete a pantry
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", validateObjectId("id"), async (req, res) => {
     try {
         const pantry = await Pantry.findByIdAndDelete(
             req.params.id

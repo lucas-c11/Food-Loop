@@ -1,50 +1,10 @@
 const mongoose = require("mongoose");
 
-const contactSchema = new mongoose.Schema(
-    {
-        name: {
-            type: String,
-            required: true
-        },
-        phone: {
-            type: String,
-            required: true
-        },
-        email: {
-            type: String,
-            required: true
-        }
-    },
-    { _id: false }
-)
+const contactSchema = require("./Contact")
+const addressSchema = require("./Address")
 
-const addressSchema = new mongoose.Schema(
-    {
-        line1: {
-            type: String,
-            required: true
-        },
 
-        line2: String,
-        line3: String,
-
-        city: {
-            type: String,
-            required: true
-        },
-        state: {
-            type: String,
-            required: true
-        },
-        postalCode: {
-            type: String,
-            required: true
-        }
-    },
-    { _id: false }
-)
-
-const pantriesschema = new mongoose.Schema(
+const pantriesSchema = new mongoose.Schema(
     {
         name: {
             type: String,
@@ -76,4 +36,4 @@ const pantriesschema = new mongoose.Schema(
     }
 )
 
-module.exports = mongoose.model("Pantry", pantriesschema);
+module.exports = mongoose.model("Pantry", pantriesSchema);

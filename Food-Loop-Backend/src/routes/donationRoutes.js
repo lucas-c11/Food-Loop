@@ -1,5 +1,7 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const Donation = require("../models/Donation");
+const validateObjectId = require("../middleware/validateObjectId");
 
 const router = express.Router();
 
@@ -22,7 +24,7 @@ router.get("/", async (req, res) => {
 
 
 // get donations from one restaurant
-router.get("/restaurant/:restaurantId", async (req, res) => {
+router.get("/restaurant/:restaurantId", validateObjectId("restaurantId"), async (req, res) => {
     try {
         const donations = await Donation.find({
             restaurantId: req.params.restaurantId
@@ -37,8 +39,25 @@ router.get("/restaurant/:restaurantId", async (req, res) => {
     }
 })
 
+// get completed donations from one restaurant
+router.get("/restaurant/:restaurantId/completed", validateObjectId("restaurantId"), async (req, res) => {
+    try {
+        const donations = await Donation.find({
+            restaurantId: req.params.restaurantId,
+            status: "complete"
+        })
+            .populate("restaurantId")
+            .populate("pantryId")
+        res.json(donations)
+    } catch (error) {
+        res.status(500).json({
+            error: error.message
+        })
+    }
+})
+
 // get donations from one pantry
-router.get("/pantry/:pantryId", async (req, res) => {
+router.get("/pantry/:pantryId", validateObjectId("pantryId"), async (req, res) => {
     try {
         const donations = await Donation.find({
             pantryId: req.params.pantryId
@@ -46,6 +65,23 @@ router.get("/pantry/:pantryId", async (req, res) => {
             .populate("restaurantId")
             .populate("pantryId")
         res.json(donations);
+    } catch (error) {
+        res.status(500).json({
+            error: error.message
+        })
+    }
+})
+
+// get completed donations from one pantry
+router.get("/pantry/:pantryId/completed", validateObjectId("pantryId"), async (req, res) => {
+    try {
+        const donations = await Donation.find({
+            pantryId: req.params.pantryId,
+            status: "complete"
+        })
+            .populate("restaurantId")
+            .populate("pantryId")
+        res.json(donations)
     } catch (error) {
         res.status(500).json({
             error: error.message
@@ -69,8 +105,7 @@ router.get("/available", async (req, res) => {
 });
 
 // Claim a donation
-router.patch("/:id/claim", async (req, res) => {
-    
+router.patch("/:id/claim", validateObjectId("id"), async (req, res) => {
     try {
         const { pantryId } = req.body;
         if (!pantryId) {
@@ -85,7 +120,7 @@ router.patch("/:id/claim", async (req, res) => {
             },
             {
                 pantryId: pantryId,
-                status: "done"
+                status: "claimed"
             },
             {
                 new: true,
@@ -95,7 +130,40 @@ router.patch("/:id/claim", async (req, res) => {
 
         if (!donation) {
             return res.status(404).json({
-                message: "Donation not fount or already claimed"
+                message: "Donation not found or already claimed"
+            })
+        }
+
+        res.json(donation);
+    } catch (error) {
+        res.status(400).json({
+            error: error.message
+        })
+    }
+})
+
+// Cancel a donation claim
+
+router.patch("/:id/cancel", validateObjectId("id"), async (req, res) => {
+    try {
+        const donation = await Donation.findOneAndUpdate(
+            {
+                _id: req.params.id,
+                status: "claimed"
+            },
+            {
+                pantryId: null,
+                status: "available"
+            },
+            {
+                new: true,
+                runValidators: true
+            }
+        );
+
+        if (!donation) {
+            return res.status(404).json({
+                message: "Donation not found or not claimed"
             })
         }
 
@@ -108,23 +176,26 @@ router.patch("/:id/claim", async (req, res) => {
 })
 
 // Complete a donation
-router.patch("/:id/complete", async (req, res) => {
+router.patch("/:id/complete", validateObjectId("id"), async (req, res) => {
     try {
-        const donation = await Donation
-        if (!donation) {
-            const existingDonation = await Donation.findById(req.params.id);
-            if (!existingDonation) {
-                return res.status(404).json({
-                    message: "Donation not found"
-                })
+        const donation = await Donation.findOneAndUpdate(
+            {
+                _id: req.params.id,
+                status: "claimed"
+            },
+            {
+                status: "complete"
+            },
+            {
+                new: true,
+                runValidators: true
             }
+        );
 
-            return res.status(409).json({
-                message: existingDonation.status === "done"
-                    ? "Donation already completed"
-                    : "Donation has not been claimed yet"
+        if (!donation) {
+            return res.status(404).json({
+                message: "Donation not found"
             })
-            
         }
         res.json(donation);
     } catch (error) {
@@ -137,7 +208,35 @@ router.patch("/:id/complete", async (req, res) => {
 // Make a donation
 router.post("/", async (req, res) => {
     try {
-        const donation = await Donation.create(req.body);
+        const { restaurantId, foodItem } = req.body;
+
+        if (!mongoose.isValidObjectId(restaurantId)) {
+            return res.status(400).json({
+                error: "restaurantId must be a valid ID"
+            });
+        }
+
+        if (!foodItem || foodItem.amount <= 0) {
+            return res.status(400).json({
+                error: "foodItem needs a name and a positive numeric amount"
+            });
+        }
+
+        if (!restaurantId || !foodItem?.name || !foodItem?.amount) {
+            return res.status(400).json({
+                error: "restaurantId, foodItem.name, and foodItem.amount are required"
+            });
+        }
+
+        const donation = await Donation.create({
+            restaurantId,
+            foodItem: {
+                name: foodItem.name.trim(),
+                amount: foodItem.amount,
+                ingredients: foodItem.ingredients ?? [],
+                picture: foodItem.picture ?? null
+            }
+        });
 
         res.status(201).json(donation);
     } catch (error) {
@@ -148,8 +247,14 @@ router.post("/", async (req, res) => {
 });
 
 // update a donation
-router.patch("/:id", async (req, res) => {
+router.patch("/:id", validateObjectId("id"), async (req, res) => {
     try {
+        const { status } = req.body;
+        if(status){
+            return res.status(400).json({
+                message: "Cannot change donation status"
+            })
+        }
         const donation = await Donation.findByIdAndUpdate(
             req.params.id,
             req.body,
@@ -173,7 +278,7 @@ router.patch("/:id", async (req, res) => {
 });
 
 // delete a donation
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", validateObjectId("id"), async (req, res) => {
     try {
         const donation = await Donation.findByIdAndDelete(
             req.params.id
@@ -197,7 +302,7 @@ router.delete("/:id", async (req, res) => {
 });
 
 // Get one donation
-router.get("/:id", async (req, res) => {
+router.get("/:id", validateObjectId("id"), async (req, res) => {
     try {
         const donation = await Donation.findById(req.params.id)
             .populate("restaurantId")

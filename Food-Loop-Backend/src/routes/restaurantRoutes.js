@@ -1,8 +1,10 @@
 const express = require("express");
 const Restaurant = require("../models/Restaurant");
+const validateObjectId = require("../middleware/validateObjectId");
 
 const router = express.Router();
 
+// get all restaurants
 router.get("/", async (req, res) => {
     try {
         const restaurants = await Restaurant.find();
@@ -15,6 +17,7 @@ router.get("/", async (req, res) => {
     }
 });
 
+// make a new restaurant
 router.post("/", async (req, res) => {
     try {
         const restaurant = await Restaurant.create(req.body);
@@ -27,7 +30,8 @@ router.post("/", async (req, res) => {
     }
 });
 
-router.get("/:id", async (req, res) => {
+// get one restaurant
+router.get("/:id", validateObjectId("id"), async (req, res) => {
     try {
         const restaurant = await Restaurant.findById(req.params.id);
 
@@ -46,7 +50,8 @@ router.get("/:id", async (req, res) => {
     }
 });
 
-router.patch("/:id", async (req, res) => {
+// update restaurant info
+router.patch("/:id", validateObjectId("id"), async (req, res) => {
     try {
         const restaurant = await Restaurant.findByIdAndUpdate(
             req.params.id,
@@ -72,7 +77,8 @@ router.patch("/:id", async (req, res) => {
     }
 });
 
-router.delete("/:id", async (req, res) => {
+// delete restaurant
+router.delete("/:id", validateObjectId("id"), async (req, res) => {
     try {
         const restaurant = await Restaurant.findByIdAndDelete(
             req.params.id
